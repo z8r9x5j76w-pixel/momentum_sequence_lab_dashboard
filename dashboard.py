@@ -147,13 +147,94 @@ STRATEGIES: List[StrategyConfig] = [
         extra_tags          = ["momentum", "sequence", "ATR-low-regime"],
     ),
 
+    # ── Strategy 2: WDAY SHORT ────────────────────────────────────────────────
+    StrategyConfig(
+        strategy_id         = "WDAY_MOMSEQ_CLOSE3_LT_LOW2_SMA20_SHORT_TP1p5_SL1_H3",
+        ticker              = "WDAY",
+        direction           = "SHORT",
+        status              = "FORWARD_TEST",
+        rule_type           = "WDAY_CLOSE3_LT_LOW2_SMA20",
+        full_history_start  = "2015-01-01",
+        validation_start    = "2022-01-20",
+        tp_atr              = 1.5,
+        sl_atr              = 1.0,
+        max_hold            = 3,
+        cost_bps_per_side   = 2.0,
+        slippage_bps_per_side = 2.0,
+        notes=(
+            "Signal: Close[t-3] < Low[t-2]  AND  Close < SMA20. SHORT. "
+            "Entry next session open. ATR-based exit (TP 1.5×, SL 1.0×, max 3 sessions). "
+            "Validation (2022+): CAGR 16.43%, excess +30.70%, Sharpe 1.35. FORWARD_TEST only."
+        ),
+        snapshot_trades     = 55,
+        snapshot_win_rate   = 0.0,
+        snapshot_cagr       = 16.43,
+        snapshot_sharpe     = 1.35,
+        snapshot_pf         = 2.62,
+        extra_tags          = ["SaaS", "momentum", "sequence", "short", "SMA20"],
+    ),
+
+    # ── Strategy 3: HAL LONG ─────────────────────────────────────────────────
+    StrategyConfig(
+        strategy_id         = "HAL_MOMSEQ_PREVFRILOW_GT_CURRTUECLOSE_ATRLOW_LONG_TP3_SL2_H5",
+        ticker              = "HAL",
+        direction           = "LONG",
+        status              = "FORWARD_TEST",
+        rule_type           = "HAL_PREVFRI_LOW_GT_TUE_CLOSE",
+        full_history_start  = "2015-01-01",
+        validation_start    = "2022-01-20",
+        tp_atr              = 3.0,
+        sl_atr              = 2.0,
+        max_hold            = 5,
+        cost_bps_per_side   = 2.0,
+        slippage_bps_per_side = 2.0,
+        notes=(
+            "Signal: prev-week Friday Low > current-week Tuesday Close  AND  ATR% < 252-med. "
+            "Entry next session open. ATR-based exit (TP 3×, SL 2×, max 5 sessions). "
+            "Validation (2022+): CAGR 17.85%, excess +5.33%, Sharpe 1.36. FORWARD_TEST only."
+        ),
+        snapshot_trades     = 31,
+        snapshot_win_rate   = 0.0,
+        snapshot_cagr       = 17.85,
+        snapshot_sharpe     = 1.36,
+        snapshot_pf         = 4.11,
+        extra_tags          = ["energy", "momentum", "sequence", "weekly-anchor", "ATR-low-regime"],
+    ),
+
+    # ── Strategy 4: CHRW LONG ────────────────────────────────────────────────
+    StrategyConfig(
+        strategy_id         = "CHRW_MOMSEQ_CLOSE8_LT_OPEN4_RSI40_LONG_TP3_SL2_H5",
+        ticker              = "CHRW",
+        direction           = "LONG",
+        status              = "FORWARD_TEST",
+        rule_type           = "CHRW_CLOSE8_LT_OPEN4_RSI40",
+        full_history_start  = "2015-01-01",
+        validation_start    = "2022-01-20",
+        tp_atr              = 3.0,
+        sl_atr              = 2.0,
+        max_hold            = 5,
+        cost_bps_per_side   = 2.0,
+        slippage_bps_per_side = 2.0,
+        notes=(
+            "Signal: Close[t-8] < Open[t-4]  AND  RSI14 < 40. "
+            "Entry next session open. ATR-based exit (TP 3×, SL 2×, max 5 sessions). "
+            "Validation (2022+): CAGR 19.38%, excess +4.07%, Sharpe 1.29. FORWARD_TEST only."
+        ),
+        snapshot_trades     = 36,
+        snapshot_win_rate   = 0.0,
+        snapshot_cagr       = 19.38,
+        snapshot_sharpe     = 1.29,
+        snapshot_pf         = 3.54,
+        extra_tags          = ["logistics", "momentum", "sequence", "RSI40"],
+    ),
+
     # ── Add more strategies below ─────────────────────────────────────────────
     # StrategyConfig(
     #     strategy_id       = "XYZ_MOMSEQ_...",
     #     ticker            = "XYZ",
     #     direction         = "LONG",
     #     status            = "FORWARD_TEST",
-    #     rule_type         = "XYZ_RULE",      # define in SIGNAL_REGISTRY below
+    #     rule_type         = "XYZ_RULE",
     #     full_history_start= "2015-01-01",
     #     validation_start  = "2022-01-20",
     # ),
@@ -230,7 +311,8 @@ def add_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df["ATR14"]      = _atr14(df)
     df["ATR_PCT"]    = df["ATR14"] / df["Close"]
     df["ATR_PCT_MED"]= df["ATR_PCT"].rolling(252, min_periods=80).median()
-    df["ATR_LOW_REG"]= (df["ATR_PCT"] < df["ATR_PCT_MED"]).fillna(False)
+    df["ATR_LOW_REG"] = (df["ATR_PCT"] < df["ATR_PCT_MED"]).fillna(False)
+    df["ATR_HIGH_REG"]= (df["ATR_PCT"] > df["ATR_PCT_MED"]).fillna(False)
 
     # Moving averages (optional — available for future strategies)
     df["SMA20"]  = df["Close"].rolling(20).mean()
@@ -261,8 +343,104 @@ def signal_appf_low10_open9(df: pd.DataFrame, cfg: StrategyConfig) -> pd.Series:
     Uses only past data. No lookahead.
     """
     rule_ohlc = df["Low"].shift(10) > df["Open"].shift(9)
-    rule_atr  = df["ATR_LOW_REG"]                           # already boolean
+    rule_atr  = df["ATR_LOW_REG"]
     return (rule_ohlc & rule_atr).fillna(False)
+
+
+def signal_wday_close3_lt_low2_sma20(df: pd.DataFrame, cfg: StrategyConfig) -> pd.Series:
+    """
+    WDAY SHORT:
+      Signal = Close[t-3] < Low[t-2]  AND  Close[t] < SMA20[t]
+    No lookahead — all values are known at signal candle close.
+    """
+    rule_seq  = df["Close"].shift(3) < df["Low"].shift(2)
+    rule_sma  = df["Close"] < df["SMA20"]
+    return (rule_seq & rule_sma).fillna(False)
+
+
+def signal_hal_prevfri_low_gt_tue_close_atrlow(df: pd.DataFrame, cfg: StrategyConfig) -> pd.Series:
+    """
+    HAL LONG:
+      Signal = prev-week Friday Low > current-week Tuesday Close
+               AND ATR% < rolling 252-session median ATR%
+
+    Implementation (no lookahead):
+    - For each row at date t, identify:
+        * The most recent completed Tuesday close ON OR BEFORE t
+        * The most recent completed Friday low that falls in the PREVIOUS calendar week
+          relative to that Tuesday
+    - Signal is only valid when BOTH anchors exist in the data.
+
+    Specifically:
+      tue_close[t]  = Close of the last Tuesday <= t
+      prev_fri_low[t] = Low of the last Friday that is < (start of the week containing tue_close[t])
+                       i.e. belongs to the week before the Tuesday's week.
+
+    "Week" = Mon–Sun ISO week.
+    """
+    # Build lookup: date -> Close/Low for fast access
+    closes = df["Close"]
+    lows   = df["Low"]
+    dates  = df.index
+
+    tue_close_series  = pd.Series(np.nan, index=dates, dtype=float)
+    prev_fri_low_series = pd.Series(np.nan, index=dates, dtype=float)
+
+    # Precompute: for each date that is a Tuesday, record its close
+    # For each date that is a Friday, record its low
+    tue_dates = dates[dates.dayofweek == 1]   # Tuesday = 1
+    fri_dates = dates[dates.dayofweek == 4]   # Friday  = 4
+
+    tue_close_map  = {d: float(closes.loc[d]) for d in tue_dates}
+    fri_low_map    = {d: float(lows.loc[d])   for d in fri_dates}
+
+    # For each signal row t, find the last Tuesday <= t,
+    # then find the last Friday that is in the PREVIOUS ISO week
+    sorted_tue = sorted(tue_close_map.keys())
+    sorted_fri = sorted(fri_low_map.keys())
+
+    for t in dates:
+        # Last Tuesday on or before t
+        last_tue = None
+        for d in reversed(sorted_tue):
+            if d <= t:
+                last_tue = d
+                break
+        if last_tue is None:
+            continue
+
+        tue_close_series.loc[t] = tue_close_map[last_tue]
+
+        # ISO week of the Tuesday
+        tue_year, tue_week, _ = last_tue.isocalendar()
+
+        # Find last Friday strictly in the PREVIOUS ISO week
+        last_fri = None
+        for d in reversed(sorted_fri):
+            fy, fw, _ = d.isocalendar()
+            # Previous week = same year/week-1, or year-1/last-week if week=1
+            if fy < tue_year or (fy == tue_year and fw < tue_week):
+                last_fri = d
+                break
+        if last_fri is None:
+            continue
+
+        prev_fri_low_series.loc[t] = fri_low_map[last_fri]
+
+    rule_seq = prev_fri_low_series > tue_close_series
+    rule_atr = df["ATR_LOW_REG"]
+    return (rule_seq & rule_atr).fillna(False)
+
+
+def signal_chrw_close8_lt_open4_rsi40(df: pd.DataFrame, cfg: StrategyConfig) -> pd.Series:
+    """
+    CHRW LONG:
+      Signal = Close[t-8] < Open[t-4]  AND  RSI14[t] < 40
+    No lookahead — all values known at signal candle close.
+    """
+    rule_seq = df["Close"].shift(8) < df["Open"].shift(4)
+    rule_rsi = df["RSI14"] < 40
+    return (rule_seq & rule_rsi).fillna(False)
 
 
 # ── Register all signal functions here ───────────────────────────────────────
@@ -270,8 +448,10 @@ def signal_appf_low10_open9(df: pd.DataFrame, cfg: StrategyConfig) -> pd.Series:
 # value = callable(df, cfg) -> pd.Series[bool]
 
 SIGNAL_REGISTRY: Dict[str, Callable] = {
-    "APPF_LOW10_OPEN9": signal_appf_low10_open9,
-    # "XYZ_RULE": signal_xyz,
+    "APPF_LOW10_OPEN9":              signal_appf_low10_open9,
+    "WDAY_CLOSE3_LT_LOW2_SMA20":     signal_wday_close3_lt_low2_sma20,
+    "HAL_PREVFRI_LOW_GT_TUE_CLOSE":  signal_hal_prevfri_low_gt_tue_close_atrlow,
+    "CHRW_CLOSE8_LT_OPEN4_RSI40":    signal_chrw_close8_lt_open4_rsi40,
 }
 
 
@@ -655,33 +835,109 @@ def trades_to_df(trades: List[Trade]) -> pd.DataFrame:
 # LATEST SIGNAL PANEL
 # ══════════════════════════════════════════════════════════════════════════════
 
+def _get_rule_legs(df: pd.DataFrame, cfg: StrategyConfig) -> List[Tuple[str, str, bool]]:
+    """
+    Return a list of (label, value_str, passed) tuples describing
+    each rule leg for the latest bar, for display in the signal panel.
+    """
+    latest = df.iloc[-1]
+
+    def _safe(series, label):
+        v = series.iloc[-1] if len(series) > 0 else None
+        return float(v) if (v is not None and np.isfinite(float(v))) else None
+
+    legs: List[Tuple[str, str, bool]] = []
+
+    if cfg.rule_type == "APPF_LOW10_OPEN9":
+        low10 = _safe(df["Low"].shift(10),  "low10")
+        open9 = _safe(df["Open"].shift(9),  "open9")
+        ohlc_ok = low10 is not None and open9 is not None and low10 > open9
+        atr_ok  = bool(latest.get("ATR_LOW_REG", False))
+        legs.append(("Low[t-10] > Open[t-9]",
+                      f"{low10:.2f} > {open9:.2f}" if (low10 and open9) else "n/a",
+                      ohlc_ok))
+        legs.append(("ATR% < 252-med (low regime)",
+                      f"{float(latest['ATR_PCT'])*100:.2f}% < {float(latest['ATR_PCT_MED'])*100:.2f}%"
+                      if not pd.isna(latest.get("ATR_PCT_MED", float("nan"))) else "warming up",
+                      atr_ok))
+
+    elif cfg.rule_type == "WDAY_CLOSE3_LT_LOW2_SMA20":
+        c3   = _safe(df["Close"].shift(3), "c3")
+        l2   = _safe(df["Low"].shift(2),   "l2")
+        sma  = _safe(df["SMA20"],          "sma20")
+        seq_ok = c3 is not None and l2 is not None and c3 < l2
+        sma_ok = sma is not None and float(latest["Close"]) < sma
+        legs.append(("Close[t-3] < Low[t-2]",
+                      f"{c3:.2f} < {l2:.2f}" if (c3 and l2) else "n/a",
+                      seq_ok))
+        legs.append(("Close < SMA20",
+                      f"{float(latest['Close']):.2f} < {sma:.2f}" if sma else "n/a",
+                      sma_ok))
+
+    elif cfg.rule_type == "HAL_PREVFRI_LOW_GT_TUE_CLOSE":
+        # Recompute the two anchors for the latest row for display only
+        dates    = df.index
+        lows_s   = df["Low"]
+        closes_s = df["Close"]
+        fri_dates = dates[dates.dayofweek == 4]
+        tue_dates = dates[dates.dayofweek == 1]
+        t = dates[-1]
+        last_tue = next((d for d in reversed(tue_dates) if d <= t), None)
+        prev_fri = None
+        if last_tue is not None:
+            tue_year, tue_week, _ = last_tue.isocalendar()
+            prev_fri = next(
+                (d for d in reversed(fri_dates)
+                 if d.isocalendar()[0] < tue_year
+                 or (d.isocalendar()[0] == tue_year and d.isocalendar()[1] < tue_week)),
+                None)
+        pfl = float(lows_s.loc[prev_fri]) if prev_fri is not None else None
+        tc  = float(closes_s.loc[last_tue]) if last_tue is not None else None
+        seq_ok = pfl is not None and tc is not None and pfl > tc
+        atr_ok = bool(latest.get("ATR_LOW_REG", False))
+        legs.append(("Prev-Fri Low > Curr-Tue Close",
+                      f"{pfl:.2f} > {tc:.2f}" if (pfl and tc) else "n/a",
+                      seq_ok))
+        legs.append(("ATR% < 252-med (low regime)",
+                      f"{float(latest['ATR_PCT'])*100:.2f}% < {float(latest['ATR_PCT_MED'])*100:.2f}%"
+                      if not pd.isna(latest.get("ATR_PCT_MED", float("nan"))) else "warming up",
+                      atr_ok))
+
+    elif cfg.rule_type == "CHRW_CLOSE8_LT_OPEN4_RSI40":
+        c8  = _safe(df["Close"].shift(8), "c8")
+        o4  = _safe(df["Open"].shift(4),  "o4")
+        rsi = float(latest.get("RSI14", float("nan")))
+        seq_ok = c8 is not None and o4 is not None and c8 < o4
+        rsi_ok = np.isfinite(rsi) and rsi < 40
+        legs.append(("Close[t-8] < Open[t-4]",
+                      f"{c8:.2f} < {o4:.2f}" if (c8 and o4) else "n/a",
+                      seq_ok))
+        legs.append(("RSI14 < 40",
+                      f"{rsi:.1f}" if np.isfinite(rsi) else "n/a",
+                      rsi_ok))
+
+    return legs
+
+
 def render_signal_panel(df: pd.DataFrame, cfg: StrategyConfig):
     latest   = df.iloc[-1]
     sig_date = df.index[-1].date()
     close    = float(latest["Close"])
-    atr      = float(latest["ATR14"])   if np.isfinite(latest["ATR14"])      else None
-    atr_pct  = float(latest["ATR_PCT"]) if np.isfinite(latest["ATR_PCT"])    else None
-    atr_med  = float(latest["ATR_PCT_MED"]) \
-               if (np.isfinite(latest["ATR_PCT_MED"]) \
-                   if not pd.isna(latest["ATR_PCT_MED"]) else False) else None
+    atr_raw  = latest["ATR14"]
+    atr      = float(atr_raw) if (not pd.isna(atr_raw) and np.isfinite(float(atr_raw))) else None
+    atr_pct  = float(latest["ATR_PCT"]) if np.isfinite(float(latest["ATR_PCT"])) else None
+    atr_med_raw = latest.get("ATR_PCT_MED", float("nan"))
+    atr_med  = float(atr_med_raw) \
+               if (not pd.isna(atr_med_raw) and np.isfinite(float(atr_med_raw))) else None
 
-    low10  = float(df["Low"].shift(10).iloc[-1])   if len(df) >= 11 else None
-    open9  = float(df["Open"].shift(9).iloc[-1])   if len(df) >= 10 else None
-
-    rule_ohlc = (low10 is not None and open9 is not None and low10 > open9)
-    rule_atr  = (atr_pct is not None and atr_med is not None and atr_pct < atr_med)
     sig_active = bool(latest.get("SIGNAL", False))
 
-    # Status badge
     if sig_active:
-        label  = "🟢 ACTIVE_NEW_SIGNAL"
-        color  = GREEN
-    elif atr is None or not np.isfinite(atr):
-        label  = "⚠️ DATA_ERROR"
-        color  = AMBER
+        label = "🟢 ACTIVE_NEW_SIGNAL"; color = GREEN
+    elif atr is None:
+        label = "⚠️ DATA_ERROR";        color = AMBER
     else:
-        label  = "🔴 NO_NEW_SIGNAL"
-        color  = RED
+        label = "🔴 NO_NEW_SIGNAL";     color = RED
 
     st.markdown(f"""
     <div style='background:#1A1A2E;border-radius:10px;padding:14px 20px;
@@ -692,34 +948,30 @@ def render_signal_panel(df: pd.DataFrame, cfg: StrategyConfig):
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Close",    f"{close:.2f}")
-    c2.metric("ATR14",    f"{atr:.2f}"   if atr    else "n/a")
+    c2.metric("ATR14",    f"{atr:.2f}"          if atr     else "n/a")
     c3.metric("ATR%",     f"{atr_pct*100:.2f}%" if atr_pct else "n/a")
     c4.metric("ATR% Med", f"{atr_med*100:.2f}%" if atr_med else "n/a")
 
-    c5, c6, c7, c8 = st.columns(4)
-    c5.metric("Low[t-10]",
-              f"{low10:.2f}" if low10 else "n/a",
-              delta="Rule ✓" if rule_ohlc else "Rule ✗",
-              delta_color="normal" if rule_ohlc else "inverse")
-    c6.metric("Open[t-9]",
-              f"{open9:.2f}" if open9 else "n/a")
-    c7.metric("Low>Open rule",
-              "PASS ✓" if rule_ohlc else "FAIL ✗",
-              delta_color="normal" if rule_ohlc else "inverse")
-    c8.metric("ATR low regime",
-              "PASS ✓" if rule_atr else "FAIL ✗",
-              delta_color="normal" if rule_atr else "inverse")
+    # Generic rule legs
+    legs = _get_rule_legs(df, cfg)
+    cols = st.columns(max(len(legs) * 2, 4))
+    for i, (lbl, val, passed) in enumerate(legs):
+        cols[i * 2].metric(lbl, val,
+                            delta="✓" if passed else "✗",
+                            delta_color="normal" if passed else "inverse")
 
     if sig_active and atr:
-        est_target = close + cfg.tp_atr * atr
-        est_stop   = close - cfg.sl_atr * atr
+        is_long = cfg.direction.upper() == "LONG"
+        est_target = close + cfg.tp_atr * atr if is_long else close - cfg.tp_atr * atr
+        est_stop   = close - cfg.sl_atr * atr if is_long else close + cfg.sl_atr * atr
+        dir_label  = "LONG" if is_long else "SHORT"
         st.success(
-            f"**Signal ACTIVE.** Entry is next session **OPEN** — not today's close.\n\n"
-            f"⚠️ Estimates below use today's close as proxy only. "
+            f"**Signal ACTIVE — {dir_label}.** Entry is next session **OPEN** — not today's close.\n\n"
+            f"⚠️ Estimates use today's close as proxy only. "
             f"**Recalculate TP/SL from actual next open before placing trade.**\n\n"
             f"Est. entry ≈ {close:.2f} | "
-            f"Est. target ≈ {est_target:.2f} (+{cfg.tp_atr}×ATR) | "
-            f"Est. stop ≈ {est_stop:.2f} (−{cfg.sl_atr}×ATR) | "
+            f"Est. target ≈ {est_target:.2f} ({'+'if is_long else '-'}{cfg.tp_atr}×ATR) | "
+            f"Est. stop ≈ {est_stop:.2f} ({'-'if is_long else '+'}{cfg.sl_atr}×ATR) | "
             f"ATR = {atr:.2f} | Max hold = {cfg.max_hold} sessions"
         )
 
